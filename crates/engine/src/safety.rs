@@ -50,6 +50,7 @@ const SENSITIVE: &[&str] = &[
     "card number", "credit card", "debit card", "cvv", "cvc", "security code", "expiry date", "iban", "account number",
     "routing number", "sort code", "ssn", "social security", "passport number", "aadhaar", "pan number", "otp", "one time code",
     "verification code", "authentication code", "recovery phrase", "seed phrase", "private key", "recovery code", "upi pin",
+    "银行卡号", "信用卡号", "卡号", "验证码", "短信验证码", "身份证号", "身份证", "护照号", "安全码", "有效期", "账号", "私钥", "助记词",
 ];
 
 /// By program name, on every system.
@@ -136,38 +137,38 @@ pub fn check(action: &Action, target: Option<&El>, win: Option<&Win>, said: &str
             let name = target.map(|e| e.name.as_str()).unwrap_or("");
             let format_disk = win.is_some_and(is_file_manager) && has_phrase(name, "format");
             if format_disk || risky(name, said) {
-                return Verdict::Ask(format!("Click “{}”?", plain(name)));
+                return Verdict::Ask(format!("点击“{}”？", plain(name)));
             }
         }
         Action::Type { t, .. } => {
             if target.is_some_and(|e| e.password) {
-                return Verdict::Never("that's a password field, and only the user may fill it in".into());
+                return Verdict::Never("这是密码框，只能由用户自己填写".into());
             }
             if let Some(w) = win {
                 let run_box = w.process == "explorer" && w.title == "Run" || matches!(w.process.as_str(), "krunner" | "xfrun4" | "gmrun");
                 if is_terminal(w) || run_box {
-                    return Verdict::Ask(format!("Run this in {}?\n{}", if run_box { "the Run box" } else { "the terminal" }, plain(t)));
+                    return Verdict::Ask(format!("在{}里运行这个？\n{}", if run_box { "运行框" } else { "终端" }, plain(t)));
                 }
             }
             if let Some(e) = target.filter(|e| SENSITIVE.iter().any(|w| has_phrase(&e.name, w))) {
-                return Verdict::Ask(format!("Type “{}” into “{}”?", plain(t), plain(&e.name)));
+                return Verdict::Ask(format!("把“{}”输入到“{}”里？", plain(t), plain(&e.name)));
             }
         }
         Action::Key { k } => {
             let mut parts: Vec<String> = k.to_lowercase().split('+').map(|s| s.trim().to_string()).collect();
             parts.sort();
             match parts.join("+").as_str() {
-                "alt+ctrl+delete" | "alt+ctrl+del" => return Verdict::Never("Ctrl+Alt+Delete is reserved for the user".into()),
-                "alt+f4" | "cmd+q" => return Verdict::Ask("Close this window?".into()),
-                "delete+shift" | "del+shift" => return Verdict::Ask("Permanently delete the selection?".into()),
-                "backspace+cmd+shift" => return Verdict::Ask("Empty the Trash?".into()),
+                "alt+ctrl+delete" | "alt+ctrl+del" => return Verdict::Never("Ctrl+Alt+Delete 只能由用户自己按".into()),
+                "alt+f4" | "cmd+q" => return Verdict::Ask("关闭这个窗口？".into()),
+                "delete+shift" | "del+shift" => return Verdict::Ask("永久删除所选内容？".into()),
+                "backspace+cmd+shift" => return Verdict::Ask("清空回收站？".into()),
                 "delete" | "del" | "backspace+cmd" if win.is_some_and(is_file_manager) && !has_phrase(said, "delete") => {
-                    return Verdict::Ask("Delete the selected files?".into())
+                    return Verdict::Ask("删除所选文件？".into())
                 }
                 // Pressing the button that has the focus is the same as clicking it.
                 "enter" | "return" | "space" => {
                     if let Some(e) = target.filter(|e| e.kind == "Button" && risky(&e.name, said)) {
-                        return Verdict::Ask(format!("Press “{}”?", plain(&e.name)));
+                        return Verdict::Ask(format!("按下“{}”？", plain(&e.name)));
                     }
                 }
                 _ => {}
