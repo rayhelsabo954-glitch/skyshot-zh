@@ -292,13 +292,13 @@ fn error_text(raw: &str) -> String {
 }
 
 fn explain(status: u16, raw: &str, m: &Model) -> anyhow::Error {
-    let name = preset(&m.provider).map_or("The provider", |p| p.name);
+    let name = preset(&m.provider).map_or("服务商", |p| p.name);
     let detail = error_text(raw);
     match status {
-        401 | 403 => anyhow!("{name} rejected the API key. Check it in Settings. ({detail})"),
-        404 => anyhow!("{name} doesn't have a model called \"{}\". Pick another one. ({detail})", m.name),
-        429 => anyhow!("{name} says you've hit a rate or credit limit. ({detail})"),
-        _ => anyhow!("{name} returned an error ({status}): {detail}"),
+        401 | 403 => anyhow!("{name} 拒绝了这个 API 密钥，在设置里检查一下。（{detail}）"),
+        404 => anyhow!("{name} 没有叫“{}”的模型，换一个。（{detail}）", m.name),
+        429 => anyhow!("{name} 说你到了速率或额度上限。（{detail}）"),
+        _ => anyhow!("{name} 返回了错误（{status}）：{detail}"),
     }
 }
 
@@ -339,7 +339,7 @@ pub async fn stream(m: &Model, system: &str, msgs: &[Msg], effort: Effort, tx: S
             let resp = match req.send().await {
                 Ok(r) => r,
                 Err(e) if e.is_connect() && is_local(&m.base) => {
-                    bail!("Nothing is answering at {}. Is the local model server running?", m.base)
+                    bail!("{} 没有回应，本地模型服务器开着吗？", m.base)
                 }
                 Err(e) if e.is_connect() && e.is_timeout() && stalls < 3 => {
                     stalls += 1;
@@ -350,7 +350,7 @@ pub async fn stream(m: &Model, system: &str, msgs: &[Msg], effort: Effort, tx: S
                     tokio::time::sleep(Duration::from_millis(300 * transient)).await;
                     continue;
                 }
-                Err(e) => return Err(e).context("Couldn't reach the model. Check your internet connection"),
+                Err(e) => return Err(e).context("连不上模型，检查一下网络"),
             };
             let status = resp.status().as_u16();
             if resp.status().is_success() {
@@ -417,7 +417,7 @@ pub async fn stream(m: &Model, system: &str, msgs: &[Msg], effort: Effort, tx: S
                     transient += 1;
                     continue 'attempt;
                 }
-                Err(e) => return Err(e).context("The model's reply was cut off"),
+                Err(e) => return Err(e).context("模型的回复被截断了"),
             }
             while let Some(i) = buf.iter().position(|b| *b == b'\n') {
                 let line: Vec<u8> = buf.drain(..=i).collect();
@@ -440,7 +440,7 @@ pub async fn stream(m: &Model, system: &str, msgs: &[Msg], effort: Effort, tx: S
             }
         }
         if full && !sent {
-            bail!("{} spent its whole reply thinking and never got to act. Try the Instant setting or another model.", m.name);
+            bail!("{} 把回复全花在思考上了，没动手。试试“即时”档或换个模型。", m.name);
         }
         return Ok(());
     }
@@ -469,13 +469,13 @@ fn delta(m: &Model, v: &Value) -> Result<Option<String>> {
         Wire::OpenAi => v["choices"][0]["delta"]["content"].as_str().map(String::from),
         Wire::Anthropic => {
             if v["delta"]["stop_reason"] == "refusal" {
-                bail!("The model declined this request.");
+                bail!("模型拒绝了这个请求。");
             }
             v["delta"]["text"].as_str().map(String::from)
         }
         Wire::Gemini => {
             if let Some(r) = v["promptFeedback"]["blockReason"].as_str() {
-                bail!("The model declined this request ({r}).");
+                bail!("模型拒绝了这个请求（{r}）。");
             }
             v["candidates"][0]["content"]["parts"].as_array().map(|parts| {
                 parts.iter().filter(|p| p["thought"] != true).filter_map(|p| p["text"].as_str()).collect()
@@ -501,7 +501,7 @@ pub async fn list_models(m: &Model) -> Result<Vec<String>> {
     if !status.is_success() {
         return Err(explain(status.as_u16(), &raw, m));
     }
-    let v: Value = serde_json::from_str(&raw).context("Unexpected reply from the provider")?;
+    let v: Value = serde_json::from_str(&raw).context("服务商的回复看不懂")?;
     let mut out: Vec<String> = match m.wire {
         Wire::Gemini => v["models"]
             .as_array()
@@ -582,7 +582,7 @@ impl std::error::Error for Busy {}
 
 async fn transcribe_once(m: &Model, wav: Vec<u8>) -> Result<String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    const ASK: &str = "Transcribe this speech exactly, in the language spoken. Reply with only the words. The speaker may start with the name SkyShot. If there is no speech, only noise or music, reply with nothing.";
+    const ASK: &str = "Transcribe this speech exactly, in Simplified Chinese. Reply with only the words, in Simplified Chinese characters. The speaker may start with the name SkyShot. If there is no speech, only noise or music, reply with nothing.";
     let resp = match m.wire {
         // NVIDIA has no transcription address. One of its chat models listens instead.
         Wire::OpenAi if m.provider == "nvidia" => auth(http(&m.base).post(format!("{}/chat/completions", m.base)), m).json(&json!({
@@ -597,7 +597,7 @@ async fn transcribe_once(m: &Model, wav: Vec<u8>) -> Result<String> {
         })),
         Wire::OpenAi => {
             let part = reqwest::multipart::Part::bytes(wav).file_name("speech.wav").mime_str("audio/wav")?;
-            let form = reqwest::multipart::Form::new().text("model", m.name.clone()).part("file", part);
+            let form = reqwest::multipart::Form::new().text("model", m.name.clone()).text("language", "zh").text("prompt", "以下是简体中文普通话。SkyShot 打开记事本。").part("file", part);
             auth(http(&m.base).post(format!("{}/audio/transcriptions", m.base)), m).multipart(form)
         }
         Wire::Gemini => {
@@ -608,12 +608,12 @@ async fn transcribe_once(m: &Model, wav: Vec<u8>) -> Result<String> {
                 ]}],
             }))
         }
-        Wire::Anthropic => bail!("This provider has no speech-to-text"),
+        Wire::Anthropic => bail!("这个服务商没有语音转文字"),
     }
     .timeout(Duration::from_secs(20))
     .send()
     .await
-    .context("Couldn't reach the speech service")?;
+    .context("连不上语音服务")?;
     let status = resp.status();
     let raw = resp.text().await?;
     if !status.is_success() {
