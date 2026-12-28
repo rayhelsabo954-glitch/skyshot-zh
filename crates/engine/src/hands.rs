@@ -120,7 +120,7 @@ impl Hands<'_> {
             // Nothing is in front for a moment while windows change places.
             self.nap(15)?;
         }
-        Err(HandError::Bad(format!("Another window came to the front, so typing stopped after {typed} characters. Check what arrived.")))
+        Err(HandError::Bad(format!("另一个窗口跑到前面了，输入在 {typed} 个字后停止，检查一下打进去的内容。")))
     }
 
     pub fn press(&self, combo: &str) -> R {
