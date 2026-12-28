@@ -70,7 +70,7 @@ pub fn key(provider: &str) -> String {
 
 pub fn set_key(provider: &str, value: &str) -> Result<()> {
     if preset(provider).is_none() {
-        bail!("unknown provider");
+        bail!("未知的服务商");
     }
     let value = value.trim();
     let done = slot(provider, |e| {
@@ -82,7 +82,7 @@ pub fn set_key(provider: &str, value: &str) -> Result<()> {
     });
     match done {
         Some(Ok(())) => Ok(()),
-        _ => bail!("Couldn't use {} to save the key.", crate::sys::KEY_STORE),
+        _ => bail!("没法用 {} 保存密钥。", crate::sys::KEY_STORE),
     }
 }
 
@@ -93,7 +93,7 @@ fn tidy_base(raw: &str, add_v1: bool) -> Result<String> {
         b = format!("{}://{b}", if is_local(&format!("http://{b}")) { "http" } else { "https" });
     }
     if !b.starts_with("https://") && !b.starts_with("http://") {
-        bail!("The endpoint address must start with http:// or https://");
+        bail!("接口地址必须以 http:// 或 https:// 开头");
     }
     for tail in ["/chat/completions", "/models"] {
         b.truncate(b.strip_suffix(tail).unwrap_or(&b).len());
@@ -133,15 +133,15 @@ impl Config {
     }
 
     pub fn endpoint(&self, provider: &str) -> Result<Model> {
-        let Some(p) = preset(provider) else { bail!("Connect a model first: open Settings and add a key.") };
+        let Some(p) = preset(provider) else { bail!("先连接一个模型：打开设置，添加密钥。") };
         let base = self.bases.get(provider).map(|s| s.trim().trim_end_matches('/')).filter(|s| !s.is_empty()).unwrap_or(p.base);
         if base.is_empty() {
-            bail!("Add the address of your custom endpoint in Settings.");
+            bail!("在设置里填上你的自定义接口地址。");
         }
         let base = tidy_base(base, p.local)?;
         let key = key(provider);
         if key.is_empty() && !p.local {
-            bail!("Add your {} key in Settings.", p.name);
+            bail!("在设置里添加你的 {} 密钥。", p.name);
         }
         Ok(Model { provider: provider.into(), wire: p.wire, base, key, name: String::new() })
     }
@@ -150,7 +150,7 @@ impl Config {
         let mut m = self.endpoint(&self.provider)?;
         m.name = self.models.get(&self.provider).cloned().unwrap_or_default();
         if m.name.is_empty() {
-            bail!("Pick a model from the menu at the top.");
+            bail!("从顶部菜单选一个模型。");
         }
         Ok(m)
     }
@@ -166,7 +166,7 @@ impl Config {
         ids.extend(["groq", "openai", "google", "mistral", "nvidia"].iter().filter(|i| **i != self.provider));
         let all: Vec<Model> = ids.iter().filter(|i| able(i)).filter_map(|i| self.speaker(i).ok()).collect();
         if all.is_empty() {
-            bail!("Voice needs a key from a service that understands speech. Add one under Voice in Settings.");
+            bail!("语音需要能听懂语音的服务的密钥，在设置的“语音”里添加。");
         }
         Ok(all)
     }
@@ -178,7 +178,7 @@ impl Config {
             m.name = self.stt_model.clone();
         }
         if m.name.is_empty() {
-            bail!("Choose a speech model in Settings.");
+            bail!("在设置里选一个语音模型。");
         }
         Ok(m)
     }
