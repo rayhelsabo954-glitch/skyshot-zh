@@ -31,6 +31,11 @@ const SITES: &[(&str, &str)] = &[
     ("netflix", "https://www.netflix.com"),
     ("stack overflow", "https://stackoverflow.com"),
     ("hacker news", "https://news.ycombinator.com"),
+    ("油管", "https://www.youtube.com"), ("谷歌", "https://www.google.com"),
+    ("百度", "https://www.baidu.com"), ("哔哩哔哩", "https://www.bilibili.com"),
+    ("b站", "https://www.bilibili.com"), ("知乎", "https://www.zhihu.com"),
+    ("微博", "https://weibo.com"), ("淘宝", "https://www.taobao.com"),
+    ("京东", "https://www.jd.com"), ("维基百科", "https://zh.wikipedia.org"),
 ];
 
 /// (lower-case display name, what `sys::apps::launch` takes)
@@ -89,7 +94,7 @@ pub enum Target {
 }
 
 pub fn resolve(name: &str) -> Option<Target> {
-    if matches!(tidy(name).as_str(), "browser" | "web browser" | "internet") {
+    if matches!(tidy(name).as_str(), "browser" | "web browser" | "internet" | "浏览器") {
         return Some(Target::BuiltIn("https://www.google.com"));
     }
     if let Some(id) = find(name, &index().read()) {
@@ -109,9 +114,9 @@ pub fn open(name: &str) -> Result<(), String> {
     let ok = match target {
         Some(Target::App(id)) => sys::launch(&id),
         Some(Target::BuiltIn(t)) => sys::open(t),
-        None => return Err(format!("I couldn't find an app called \"{name}\" on this computer.")),
+        None => return Err(format!("这台电脑上没找到叫“{name}”的应用。")),
     };
-    if ok { Ok(()) } else { Err(format!("The system couldn't start \"{name}\"")) }
+    if ok { Ok(()) } else { Err(format!("系统没能启动“{name}”")) }
 }
 
 /// Whether the window that came up is the system saying it has no app for this.
