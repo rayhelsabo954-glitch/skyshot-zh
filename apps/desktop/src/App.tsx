@@ -20,9 +20,9 @@ type Tab = "session" | "settings";
 const secs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 const STATE: Record<RunState, string> = {
-  thinking: "Thinking", acting: "Working", paused: "Paused", yielded: "Your turn", hearing: "Listening", approval: "Approval",
+  thinking: "思考中", acting: "干活中", paused: "已暂停", yielded: "轮到你了", hearing: "聆听中", approval: "等你批准",
 };
-const OUTCOME: Record<Outcome, string> = { done: "Done", failed: "Couldn't finish", stopped: "Stopped", question: "Question" };
+const OUTCOME: Record<Outcome, string> = { done: "完成", failed: "没能完成", stopped: "已停止", question: "有问题" };
 
 /** Must match `transition` on .shell. */
 const MORPH = 280;
@@ -100,7 +100,7 @@ export default function App() {
             patch((t) => ({ ...t, steps: [...t.steps, { label: e.label, ok: e.ok, ms: e.ms }] }));
             break;
           case "steer":
-            patch((t) => ({ ...t, steps: [...t.steps, { label: `You: ${e.text}`, ok: true, ms: 0 }] }));
+            patch((t) => ({ ...t, steps: [...t.steps, { label: `你：${e.text}`, ok: true, ms: 0 }] }));
             break;
           case "approval":
             setAsk(e.question);
@@ -110,7 +110,11 @@ export default function App() {
             patch((t) => ({ ...t, status: e.status, message: e.message, ms: e.ms, instant: e.instant }));
             if (speak.current && e.message) {
               speechSynthesis.cancel();
-              speechSynthesis.speak(new SpeechSynthesisUtterance(e.message));
+              const utter = new SpeechSynthesisUtterance(e.message);
+              utter.lang = "zh-CN";
+              const zhVoice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("zh"));
+              if (zhVoice) utter.voice = zhVoice;
+              speechSynthesis.speak(utter);
             }
             break;
           case "voice":
@@ -128,7 +132,7 @@ export default function App() {
             setHeard(e.text);
             break;
           case "unnamed":
-            setToast(e.name_only ? "I heard you. Start with “SkyShot” and I’ll do it." : "That didn’t sound like it was for me. If it was, start with “SkyShot”.");
+            setToast(e.name_only ? "我听到了。先喊一声“SkyShot”，我就来做。" : "这句好像不是对我说的。如果是，先喊一声“SkyShot”。");
             break;
           case "error":
             setToast(e.message);
@@ -220,11 +224,11 @@ export default function App() {
   const reply = mode === "panel" || mode === "ask" || voice === "hearing" ? "" : toast
     || (mode === "card" ? ""
       : heard ? `“${heard}”`
-      : running ? (state === "yielded" ? "You have the mouse. I'll wait." : "")
-      : waiting && heard === "" ? "I didn't catch that. Try again."
+      : running ? (state === "yielded" ? "鼠标在你手里，我等你。" : "")
+      : waiting && heard === "" ? "没听清，再说一次。"
       : ended ? task.message
-      : waiting && !tasks.length ? "Say what you need. I start when you pause."
-      : voice === "waiting" && !running && !tasks.length ? "Say “SkyShot”, then what you need." : "");
+      : waiting && !tasks.length ? "说出你需要什么，你停下我就开始。"
+      : voice === "waiting" && !running && !tasks.length ? "先喊“SkyShot”，再说你需要什么。" : "");
   const { face, size, low } = useMorph(mode, reply, !!snap);
 
   if (!snap) return null;
@@ -245,32 +249,32 @@ export default function App() {
     api.voice(!micOn);
   };
   const mic = (cls = "") => (
-    <button type="button" className={`icon ${cls} ${micOn ? "live" : ""}`} aria-pressed={micOn} title={micOn ? "Stop listening" : "Talk to SkyShot"}
+    <button type="button" className={`icon ${cls} ${micOn ? "live" : ""}`} aria-pressed={micOn} title={micOn ? "停止聆听" : "跟 SkyShot 说话"}
       onClick={talk}>
       <Icon name={micOn ? "stop" : "wave"} />
     </button>
   );
 
   let label = "SkyShot";
-  if (voice === "hearing") label = "Listening";
-  else if (voice === "transcribing") label = "Got it";
+  if (voice === "hearing") label = "聆听中";
+  else if (voice === "transcribing") label = "听到了";
   else if (running) label = STATE[state];
   else if (ended) label = OUTCOME[task.status as Outcome];
-  else if (voice === "listening") label = "Listening";
-  else if (voice === "waiting") label = "Say “SkyShot”";
-  else if (!connected) label = "Connect";
+  else if (voice === "listening") label = "聆听中";
+  else if (voice === "waiting") label = "喊“SkyShot”";
+  else if (!connected) label = "去连接";
   const detail = running ? task.steps[task.steps.length - 1]?.label || task.plan || task.goal
-    : ended ? [`${task.steps.length} action${task.steps.length === 1 ? "" : "s"}`, secs(task.ms), task.instant && "no model needed"].filter(Boolean).join(" · ")
-    : `${snap.hotkey} opens SkyShot`;
+    : ended ? [`${task.steps.length} 个动作`, secs(task.ms), task.instant && "无需模型"].filter(Boolean).join(" · ")
+    : `${snap.hotkey} 打开 SkyShot`;
 
   let content;
   if (mode === "ask") {
     content = (
-      <div className="ask-in" role="alertdialog" aria-label="Approval needed" data-tauri-drag-region>
-        <p>{ask}{micOn && !snap.config.name_only && <small>Click, or say “SkyShot, yes”</small>}</p>
+      <div className="ask-in" role="alertdialog" aria-label="需要批准" data-tauri-drag-region>
+        <p>{ask}{micOn && !snap.config.name_only && <small>点按钮，或说“SkyShot，好”</small>}</p>
         <div>
-          <button className="btn" onClick={() => api.approve(false)}>Don't</button>
-          <button className="btn primary" onClick={() => api.approve(true)}>Allow</button>
+          <button className="btn" onClick={() => api.approve(false)}>不要</button>
+          <button className="btn primary" onClick={() => api.approve(true)}>允许</button>
         </div>
       </div>
     );
@@ -278,8 +282,8 @@ export default function App() {
     content = (
       <div className="panel-in">
         <header data-tauri-drag-region>
-          <Choice value={panel!} set={setPanel} options={[["session", "Session"], ["settings", "Settings"]]} />
-          <button className="icon" title="Close" onClick={() => fold(true)}><Icon name="close" /></button>
+          <Choice value={panel!} set={setPanel} options={[["session", "会话"], ["settings", "设置"]]} />
+          <button className="icon" title="关闭" onClick={() => fold(true)}><Icon name="close" /></button>
         </header>
         {panel === "settings" ? <Settings snap={snap} save={save} refresh={refresh} toVoice={toVoice} fresh={fresh} />
           : <div className="feed"><History tasks={tasks} clear={() => { setTasks([]); api.forget(); }} /></div>}
@@ -292,24 +296,24 @@ export default function App() {
           ref={prompt}
           autoFocus
           rows={1}
-          aria-label={running ? "Change what SkyShot is doing" : "What should SkyShot do?"}
+          aria-label={running ? "改一下 SkyShot 正在做的事" : "要 SkyShot 做什么？"}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }}
-          placeholder={running ? "Change what I'm doing" : "What can I do for you?"}
+          placeholder={running ? "改一下我正在做的事" : "我能帮你做什么？"}
         />
         <div className="tools" data-tauri-drag-region>
           {connected ? <ModelPicker snap={snap} save={save} open={picker} setOpen={setPicker} onPicked={() => prompt.current?.focus()} />
-            : <button type="button" className="chip" onClick={() => show("settings")}>Connect a model</button>}
+            : <button type="button" className="chip" onClick={() => show("settings")}>连接一个模型</button>}
           <span className="gap" data-tauri-drag-region />
           {fresh.version && !running && (
-            <button type="button" className="chip fresh" title={fresh.error || `SkyShot ${fresh.version} is out. It installs and opens by itself`} disabled={fresh.percent !== null} onClick={fresh.install}>
-              {fresh.percent !== null ? `Updating ${fresh.percent}%` : fresh.error ? "Try again" : "Update"}
+            <button type="button" className="chip fresh" title={fresh.error || `SkyShot ${fresh.version} 已发布，会自动安装并打开`} disabled={fresh.percent !== null} onClick={fresh.install}>
+              {fresh.percent !== null ? `更新中 ${fresh.percent}%` : fresh.error ? "重试" : "更新"}
             </button>
           )}
-          <button type="button" className="icon" title="Session and settings" onClick={() => show(connected ? "session" : "settings")}><Icon name="gear" /></button>
+          <button type="button" className="icon" title="会话和设置" onClick={() => show(connected ? "session" : "settings")}><Icon name="gear" /></button>
           {mic()}
-          <button className="icon solid" title="Send" type="submit" disabled={!draft.trim()}><Icon name="send" /></button>
+          <button className="icon solid" title="发送" type="submit" disabled={!draft.trim()}><Icon name="send" /></button>
         </div>
       </form>
     );
@@ -320,21 +324,21 @@ export default function App() {
         <div className="swap" data-tauri-drag-region>
           <strong role="status">{label}</strong>
           <span className="more">
-            <button className="icon" title={running ? "Type a change" : "Type"} onClick={type}><Icon name="type" /></button>
+            <button className="icon" title={running ? "打字改一下" : "打字"} onClick={type}><Icon name="type" /></button>
             {running ? (
               <>
-                <button className={`icon ${micOn ? "live" : ""}`} aria-pressed={micOn} title={micOn ? "Stop listening" : "Talk to SkyShot"} onClick={talk}><Icon name="mic" /></button>
-                <button className="icon" title={state === "paused" ? "Resume" : "Pause"} onClick={() => api.pause(state !== "paused")}><Icon name={state === "paused" ? "play" : "pause"} /></button>
+                <button className={`icon ${micOn ? "live" : ""}`} aria-pressed={micOn} title={micOn ? "停止聆听" : "跟 SkyShot 说话"} onClick={talk}><Icon name="mic" /></button>
+                <button className="icon" title={state === "paused" ? "继续" : "暂停"} onClick={() => api.pause(state !== "paused")}><Icon name={state === "paused" ? "play" : "pause"} /></button>
               </>
             ) : (
               <>
-                <button className="icon" title="Session and settings" onClick={() => show(connected ? "session" : "settings")}><Icon name="gear" /></button>
-                <button className="icon" title={`Hide (${snap.hotkey} brings it back)`} onClick={() => api.hide()}><Icon name="close" /></button>
+                <button className="icon" title="会话和设置" onClick={() => show(connected ? "session" : "settings")}><Icon name="gear" /></button>
+                <button className="icon" title={`隐藏（${snap.hotkey} 再打开）`} onClick={() => api.hide()}><Icon name="close" /></button>
               </>
             )}
           </span>
         </div>
-        {running ? <button className="icon solid" title="Stop (Esc twice)" onClick={() => api.stop()}><Icon name="stop" /></button> : mic("solid")}
+        {running ? <button className="icon solid" title="停止（连按两次 Esc）" onClick={() => api.stop()}><Icon name="stop" /></button> : mic("solid")}
       </div>
       {reply && <p className={`reply ${toast ? "bad" : ""}`} role={toast ? "alert" : "status"}>{reply}</p>}
       </div>
@@ -421,19 +425,19 @@ function useMorph(mode: string, reply: string, ready: boolean) {
 
 function History({ tasks, clear }: { tasks: Task[]; clear: () => void }) {
   const [open, setOpen] = useState<number | null>(tasks[tasks.length - 1]?.id ?? null);
-  if (!tasks.length) return <p className="empty">Nothing yet. What you ask for shows up here.</p>;
+  if (!tasks.length) return <p className="empty">还没有记录。你让我做的事会显示在这里。</p>;
   return (
     <div className="history">
       <div className="history-head">
-        <h2>{tasks.length} task{tasks.length === 1 ? "" : "s"}</h2>
-        <button className="btn quiet" onClick={clear}>Clear</button>
+        <h2>{tasks.length} 个任务</h2>
+        <button className="btn quiet" onClick={clear}>清空</button>
       </div>
       {[...tasks].reverse().map((t) => (
         <article key={t.id} className={t.status}>
           <button className="row" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}>
             <span className="row-text">
               <span>{t.goal}</span>
-              <small>{t.message || (t.status === "running" ? "Working" : OUTCOME[t.status])}</small>
+              <small>{t.message || (t.status === "running" ? "干活中" : OUTCOME[t.status])}</small>
             </span>
             <time>{secs(t.ms)}</time>
             {t.steps.length > 0 && <Icon name="down" size={16} />}
@@ -495,8 +499,8 @@ function ModelPicker({ snap, save, open, setOpen, onPicked }: { onPicked: () => 
 
   return (
     <div className="picker" ref={box}>
-      <button type="button" className="chip" title={config.models[config.provider] || "Choose a model"} aria-expanded={open} onClick={() => { setProvider(config.provider); setOpen(!open); }}>
-        <span className="model-name">{config.models[config.provider] || `Pick a ${name} model`}</span>
+      <button type="button" className="chip" title={config.models[config.provider] || "选一个模型"} aria-expanded={open} onClick={() => { setProvider(config.provider); setOpen(!open); }}>
+        <span className="model-name">{config.models[config.provider] || `选一个 ${name} 模型`}</span>
         <Icon name="down" size={14} />
       </button>
       {open && (
@@ -504,7 +508,7 @@ function ModelPicker({ snap, save, open, setOpen, onPicked }: { onPicked: () => 
           {usable.length > 1 && <Choice value={provider} set={setProvider} options={usable.map((p) => [p.id, p.name])} />}
           <input
             autoFocus
-            aria-label="Find a model"
+            aria-label="查找模型"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -512,15 +516,15 @@ function ModelPicker({ snap, save, open, setOpen, onPicked }: { onPicked: () => 
               e.preventDefault(); // it sits inside the prompt's form
               if (shown[0] || q.trim()) pick(shown[0] ?? q.trim());
             }}
-            placeholder="Find a model, or type its exact name"
+            placeholder="查找模型，或直接输入准确名称"
             spellCheck={false}
           />
           <div className="menu-list">
-            {err ? <p className="note bad">{err}</p> : !list ? <p className="note">Loading models</p> : shown.length === 0 ? <p className="note">{q ? `Press Enter to use “${q}”` : "No models found"}</p> : null}
+            {err ? <p className="note bad">{err}</p> : !list ? <p className="note">正在加载模型</p> : shown.length === 0 ? <p className="note">{q ? `按回车使用“${q}”` : "没找到模型"}</p> : null}
             {shown.map((m) => (
               <button type="button" key={m} className={provider === config.provider && m === config.models[provider] ? "on" : ""} onClick={() => pick(m)}>
                 {m}
-                {m === best && <span className="tag ok">Suggested</span>}
+                {m === best && <span className="tag ok">推荐</span>}
                 {provider === config.provider && m === config.models[provider] && <Icon name="check" size={15} />}
               </button>
             ))}
