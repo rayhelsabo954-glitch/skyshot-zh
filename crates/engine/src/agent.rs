@@ -456,7 +456,7 @@ impl Engine {
                     c = rx.recv() => match c { Some(c) => c, None => break 'reply },
                     _ = tokio::time::sleep_until(asked + SLOW), if raw.is_empty() && !told => {
                         told = true;
-                        self.emit(Event::Error { message: format!("Still waiting for {} to answer.", model.name) });
+                        self.emit(Event::Error { message: format!("还在等 {} 回复。", model.name) });
                         continue 'reply;
                     }
                     // Thinking hard can take long, and so can a local model that's still loading.
@@ -581,7 +581,7 @@ impl Engine {
             }
             head = result(&run.did, &notes, &run.said);
         }
-        ("failed", format!("Stopped after {MAX_STEPS} rounds without finishing."))
+        ("failed", format!("做了 {MAX_STEPS} 轮还没完成，已停止。"))
     }
 
     fn halted(&self, epoch: u64) -> bool {
@@ -782,7 +782,7 @@ impl Engine {
                 return match tokio::task::spawn_blocking(move || me.shows(&text, epoch)).await {
                     Ok(Ok(true)) => (String::new(), Flow::Next),
                     Ok(Err(h)) => halt_flow(h),
-                    _ => (format!("The screen doesn't show \"{}\", so nothing after that line was done.", clip(t, 60)), Flow::Relook),
+                    _ => (format!("屏幕上没有“{}”，后面的步骤没做。", clip(t, 60)), Flow::Relook),
                 };
             }
             _ => {}
@@ -859,8 +859,8 @@ impl Engine {
         }
         if let Some(id) = e {
             match &target {
-                None => return self.failed(a, run, t0, format!("Control {id} is gone. Look at the new list.")),
-                Some((el, true)) => return self.failed(a, run, t0, format!("Control {id} \"{}\" is off screen. Scroll to it first.", el.name)),
+                None => return self.failed(a, run, t0, format!("控件 {id} 不见了，看新列表。")),
+                Some((el, true)) => return self.failed(a, run, t0, format!("控件 {id}“{}”不在屏幕内，先滚动到它。", el.name)),
                 Some((el, _)) => point = Some(el.rect.center()),
             }
         }
@@ -881,7 +881,7 @@ impl Engine {
             run.granted = None;
         }
         match verdict {
-            Verdict::Never(why) => return self.failed(a, run, t0, format!("Refused: {why}. Ask the user to do that part.")),
+            Verdict::Never(why) => return self.failed(a, run, t0, format!("已拒绝：{why}。请用户自己做那一步。")),
             Verdict::Ask(q) if self.0.cfg.read().ask_first && !granted => {
                 let (tx, rx) = oneshot::channel();
                 *self.0.approval.lock() = Some(tx);
@@ -895,7 +895,7 @@ impl Engine {
                     if self.0.gate.epoch() != run.epoch {
                         return (String::new(), Flow::Relook);
                     }
-                    return (String::new(), Flow::End("stopped", format!("Left it alone: {label}")));
+                    return (String::new(), Flow::End("stopped", format!("没动它：{label}")));
                 }
                 // The user just clicked Allow; that wasn't them taking over.
                 self.0.gate.set_paused(false);
@@ -975,7 +975,7 @@ impl Engine {
         loop {
             self.0.gate.check(epoch)?;
             let Some(w) = working_window().filter(|w| !w.elevated) else {
-                return Ok(Err("There's no window here that can be controlled.".into()));
+                return Ok(Err("这里没有能控制的窗口。".into()));
             };
             let area = win::display_of(w.hwnd);
             let els = self.0.eyes.find(roots_of(&w), area, Want::Named { name: name.into(), field });
@@ -994,7 +994,7 @@ impl Engine {
                 [_] => format!("\"{name}\" is there but disabled."),
                 [] => {
                     absent = true;
-                    format!("Nothing called \"{name}\" is on screen.")
+                    format!("屏幕上没有叫“{name}”的东西。")
                 }
                 many => {
                     let why = format!("{} controls are called \"{name}\". Use the number of the right one from the new list.", many.len());
@@ -1113,9 +1113,9 @@ impl Engine {
             Action::Switch { w } => {
                 let want = w.to_lowercase();
                 let found = win::list().into_iter().find(|x| x.title.to_lowercase().contains(&want) || x.process == want);
-                let Some(found) = found else { return Err(bad(format!("No open window matches \"{w}\"."))) };
+                let Some(found) = found else { return Err(bad(format!("没有打开的窗口匹配“{w}”。"))) };
                 if !win::activate(found.hwnd) {
-                    return Err(bad(format!("The system wouldn't bring \"{}\" to the front.", clip(&found.title, 50))));
+                    return Err(bad(format!("系统没能把“{}”带到最前面。", clip(&found.title, 50))));
                 }
                 gate.sleep(60, epoch)?;
             }
@@ -1207,7 +1207,7 @@ impl Engine {
                 return Ok(String::new());
             }
         }
-        Ok(format!("I asked for \"{app}\" to open, but no new window has come up."))
+        Ok(format!("已让“{app}”打开，但还没出现新窗口。"))
     }
 
     // ---- voice ----
@@ -1247,7 +1247,7 @@ impl Engine {
                 });
                 self.open_ears();
             }
-            Err(e) => self.emit(Event::Error { message: format!("The microphone isn't available: {e}") }),
+            Err(e) => self.emit(Event::Error { message: format!("麦克风用不了：{e}") }),
         }
     }
 
@@ -1682,13 +1682,13 @@ fn describe(a: &Action, el: Option<&El>) -> String {
             _ => "Click",
         }),
         Action::Type { .. } if el.is_some_and(|e| e.password) => "Type".into(),
-        Action::Type { t, .. } => format!("Type “{}”", clip(t, 40)),
-        Action::Key { k } => format!("Press {k}"),
-        Action::Scroll { dir, .. } => format!("Scroll {}", dir.as_deref().unwrap_or("down")),
+        Action::Type { t, .. } => format!("输入“{}”", clip(t, 40)),
+        Action::Key { k } => format!("按 {k}"),
+        Action::Scroll { dir, .. } => format!("滚动 {}", if dir.as_deref() == Some("up") { "向上" } else { "向下" }),
         Action::Drag { .. } => "Drag".into(),
-        Action::Open { app } => format!("Open {app}"),
-        Action::Url { u } => format!("Go to {}", clip(u.trim_start_matches("https://").trim_start_matches("www."), 44)),
-        Action::Switch { w } => format!("Switch to {w}"),
+        Action::Open { app } => format!("打开 {app}"),
+        Action::Url { u } => format!("前往 {}", clip(u.trim_start_matches("https://").trim_start_matches("www."), 44)),
+        Action::Switch { w } => format!("切换到 {w}"),
         Action::Wait { .. } => "Wait".into(),
         _ => String::new(),
     }
@@ -1704,7 +1704,7 @@ pub fn prompt(grid: bool, vision: bool) -> String {
     };
     let (system, (shortcut, app)) = (sys::NAME, sys::EXAMPLES);
     format!(
-        r#"You are SkyShot. You operate the user's {system} with a real mouse and keyboard. Each turn you get {sees}. Reply ONLY with JSON actions, one per line. No prose. Each line runs the instant you finish writing it.
+        r#"You are SkyShot. Write plan/ask/done/fail text in Simplified Chinese. You operate the user's {system} with a real mouse and keyboard. Each turn you get {sees}. Reply ONLY with JSON actions, one per line. No prose. Each line runs the instant you finish writing it.
 
 {{"a":"click","e":12}}  click control 12. Or {{"a":"click","x":640,"y":300}} when it isn't listed ({coords}). Optional "b":"right" or "double"
 {{"a":"click","name":"Save"}}  a control by its exact visible name. It waits for one that only appears after an earlier line
