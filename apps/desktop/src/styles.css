@@ -17,7 +17,7 @@
   --solid: var(--text);
   --on-solid: var(--bg);
   color-scheme: dark;
-  font: 14px/1.45 Geist, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: 14px/1.45 Geist, "Microsoft YaHei", "PingFang SC", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 :root[data-theme="light"] {
   --bg: #f7f7f8;
