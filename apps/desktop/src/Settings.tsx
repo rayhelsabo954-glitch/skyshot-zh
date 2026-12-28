@@ -47,7 +47,7 @@ function Provider({ p, snap, save, refresh }: { p: Preset; snap: Snapshot; save:
       await save({ ...next, provider: p.id, models: { ...config.models, ...(model ? { [p.id]: model } : {}) } });
       await refresh();
       setKey("");
-      setNote({ ok: true, text: model ? `Connected. Using ${model}.` : `Connected. ${list.length} models available: pick one in the box where you type.` });
+      setNote({ ok: true, text: model ? `已连接，正在用 ${model}。` : `已连接，有 ${list.length} 个模型可用：在输入框那里选一个。` });
     } catch (e) {
       setNote({ ok: false, text: String(e) });
     }
@@ -60,7 +60,7 @@ function Provider({ p, snap, save, refresh }: { p: Preset; snap: Snapshot; save:
         <span className="row-text">
           <span>{p.name}</span>
         </span>
-        <span className={`tag ${on && !p.local ? "ok" : ""}`}>{p.local ? "Runs on your side" : on ? "Connected" : "Add key"}</span>
+        <span className={`tag ${on && !p.local ? "ok" : ""}`}>{p.local ? "在你这边运行" : on ? "已连接" : "添加密钥"}</span>
         <Icon name="down" size={16} />
       </button>
       {open && (
@@ -71,29 +71,29 @@ function Provider({ p, snap, save, refresh }: { p: Preset; snap: Snapshot; save:
             connect();
           }}
         >
-          {needsBase && <input aria-label="Server address" value={base} onChange={(e) => setBase(e.target.value)} placeholder={p.base || "https://your-server/v1"} spellCheck={false} />}
+          {needsBase && <input aria-label="服务器地址" value={base} onChange={(e) => setBase(e.target.value)} placeholder={p.base || "https://your-server/v1"} spellCheck={false} />}
           {(!needsBase || p.id === "custom") && (
             <input
-              aria-label={`${p.name} API key`}
+              aria-label={`${p.name} API 密钥`}
               type="password"
               autoComplete="off"
               value={key}
               onChange={(e) => setKey(e.target.value)}
-              placeholder={on && !p.local ? "Saved. Paste a new key to replace it" : p.id === "custom" ? "API key, if it needs one" : "Paste your API key"}
+              placeholder={on && !p.local ? "已保存，粘贴新密钥可替换" : p.id === "custom" ? "API 密钥（如果需要）" : "粘贴你的 API 密钥"}
             />
           )}
           <div className="provider-actions">
             <button type="submit" className="btn primary" disabled={busy || (!needsBase && !key && !on)}>
-              {busy ? "Checking" : "Connect"}
+              {busy ? "检查中" : "连接"}
             </button>
             {p.key_url && (
               <button type="button" className="btn" onClick={() => api.keyPage(p.id)}>
-                Get a key <Icon name="link" size={14} />
+                获取密钥 <Icon name="link" size={14} />
               </button>
             )}
             {on && !p.local && (
-              <button type="button" className="btn quiet" onClick={async () => { await api.disconnect(p.id); await refresh(); setNote({ ok: true, text: "Key removed." }); }}>
-                Remove key
+              <button type="button" className="btn quiet" onClick={async () => { await api.disconnect(p.id); await refresh(); setNote({ ok: true, text: "密钥已删除。" }); }}>
+                删除密钥
               </button>
             )}
           </div>
@@ -125,10 +125,10 @@ function VoiceKey({ options, refresh }: { options: Preset[]; refresh: () => Prom
   return (
     <form className="provider-body voice-key" onSubmit={(e) => { e.preventDefault(); add(); }}>
       {options.length > 1 && <Choice value={p.id} set={setId} options={options.map((o) => [o.id, o.name.replace("Google ", "")])} />}
-      <input aria-label={`${p.name} API key for voice`} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={`Paste your ${p.name} key`} />
+      <input aria-label={`${p.name} 语音 API 密钥`} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={`粘贴你的 ${p.name} 密钥`} />
       <div className="provider-actions">
-        <button type="submit" className="btn primary" disabled={busy || !key.trim()}>{busy ? "Checking" : "Turn on voice"}</button>
-        <button type="button" className="btn" onClick={() => api.keyPage(p.id)}>Get a key <Icon name="link" size={14} /></button>
+        <button type="submit" className="btn primary" disabled={busy || !key.trim()}>{busy ? "检查中" : "开启语音"}</button>
+        <button type="button" className="btn" onClick={() => api.keyPage(p.id)}>获取密钥 <Icon name="link" size={14} /></button>
       </div>
       {bad && <p className="note bad" role="alert">{bad}</p>}
     </form>
@@ -138,13 +138,13 @@ function VoiceKey({ options, refresh }: { options: Preset[]; refresh: () => Prom
 function About({ version, fresh }: { version: string; fresh: Fresh }) {
   const [note, setNote] = useState("");
   const look = async () => {
-    setNote("Checking");
+    setNote("检查中");
     // A quick answer would flash by and look like nothing happened.
     const wait = new Promise((r) => setTimeout(r, 500));
     try {
       await fresh.check();
       await wait;
-      setNote("You have the newest version");
+      setNote("已是最新版本（中文版手动更新）");
     } catch (e) {
       setNote(String(e));
     }
@@ -154,10 +154,10 @@ function About({ version, fresh }: { version: string; fresh: Fresh }) {
       <div className="row">
         <span className="row-text">
           <span>SkyShot {version}</span>
-          <small role="status">{fresh.error || (fresh.version ? `Version ${fresh.version} is out. It installs and opens by itself` : note || "Looks for a new version every few hours")}</small>
+          <small role="status">{fresh.error || (fresh.version ? `版本 ${fresh.version} 已发布，会自动安装并打开` : note || "中文版已关闭自动更新，升级请手动安装新汉化包")}</small>
         </span>
-        {fresh.version ? <button className="btn primary" disabled={fresh.percent !== null} onClick={fresh.install}>{fresh.percent !== null ? `${fresh.percent}%` : "Update"}</button>
-          : <button className="btn" disabled={note === "Checking"} onClick={look}>Check now</button>}
+        {fresh.version ? <button className="btn primary" disabled={fresh.percent !== null} onClick={fresh.install}>{fresh.percent !== null ? `${fresh.percent}%` : "更新"}</button>
+          : <button className="btn" disabled={note === "检查中"} onClick={look}>检查更新</button>}
       </div>
     </div>
   );
@@ -181,53 +181,53 @@ export function Settings({ snap, save, refresh, toVoice, fresh }: { toVoice: boo
   return (
     <div className="settings">
       <section>
-        <h2>Models</h2>
+        <h2>模型</h2>
         <div className="card">
           {snap.presets.map((p) => (
             <Provider key={p.id} p={p} snap={snap} save={save} refresh={refresh} />
           ))}
         </div>
-        <p className="foot">Keys are kept in {snap.key_store} and sent only to the provider they belong to.</p>
+        <p className="foot">密钥保存在 {snap.key_store}，只发送给它所属的服务商。</p>
       </section>
 
       <section>
-        <h2>Behaviour</h2>
+        <h2>行为</h2>
         <div className="card">
           <div className="row">
             <span className="row-text">
-              <span>Thinking</span>
-              <small>Instant steps up by itself when something isn't working</small>
+              <span>思考强度</span>
+              <small>即时档遇到问题会自动加强</small>
             </span>
-            <Choice value={c.effort} set={(effort) => set({ effort })} options={[["instant", "Instant"], ["balanced", "Balanced"], ["deep", "Deep"]]} />
+            <Choice value={c.effort} set={(effort) => set({ effort })} options={[["instant", "即时"], ["balanced", "均衡"], ["deep", "深入"]]} />
           </div>
-          <Toggle on={c.ask_first} set={(ask_first) => set({ ask_first })} label="Ask before risky actions" hint="Paying, sending, deleting, or running terminal commands" />
-          <Toggle on={c.vision} set={(vision) => set({ vision })} label="Send screenshots to the model" hint="Only when the list of buttons and fields isn't enough. Turn off for text-only models" />
+          <Toggle on={c.ask_first} set={(ask_first) => set({ ask_first })} label="危险动作先问我" hint="付款、发送、删除或运行终端命令之前" />
+          <Toggle on={c.vision} set={(vision) => set({ vision })} label="把截图发给模型" hint="只在按钮和输入框列表不够用时。纯文本模型请关闭" />
         </div>
       </section>
 
       <section ref={voice}>
-        <h2>Voice</h2>
+        <h2>语音</h2>
         <div className="card">
           <div className="row">
             <span className="row-text">
-              <span>{snap.voice_by ? "Voice is ready" : "Voice needs a speech key"}</span>
+              <span>{snap.voice_by ? "语音已就绪" : "语音需要一个语音密钥"}</span>
               <small>
-                {snap.voice_by && snap.voice_by === c.provider ? `${name(snap.voice_by)} hears you and does the work, with one key.`
-                  : snap.voice_by ? `${name(snap.voice_by)} only turns your speech into text.${brain && ` ${brain} still does the work.`}`
-                  : picked ? `Add your ${picked.name} ${picked.stt ? "key" : "address under Models"} to use it for voice.`
-                  : brain ? `SkyShot can't use ${brain} to hear you. Add a key from one of these for speech only. ${brain} still does the work.`
-                  : "Add a key from one of these. It turns your speech into text."}
+                {snap.voice_by && snap.voice_by === c.provider ? `${name(snap.voice_by)} 负责听你说话并干活，一把密钥搞定。`
+                  : snap.voice_by ? `${name(snap.voice_by)} 只把你的语音转成文字。${brain && `${brain} 仍然负责干活。`}`
+                  : picked ? `添加你的 ${picked.name} ${picked.stt ? "密钥" : "地址（在“模型”里）"}，就能用它听语音。`
+                  : brain ? `SkyShot 没法用 ${brain} 听你说话。从下面选一个添加语音专用密钥，${brain} 仍然负责干活。`
+                  : "从下面选一个添加密钥，它负责把你的语音转成文字。"}
               </small>
             </span>
           </div>
           {!snap.voice_by && needs.length > 0 && <VoiceKey key={c.stt_provider} options={needs} refresh={refresh} />}
           <div className="row">
             <span className="row-text">
-              <span>Who listens</span>
-              <small>Automatic uses any key you've added that can</small>
+              <span>谁来听</span>
+              <small>自动会用你已添加的、能听语音的密钥</small>
             </span>
-            <select aria-label="Speech recognition provider" value={c.stt_provider} onChange={(e) => set({ stt_provider: e.target.value, stt_model: "" })}>
-              <option value="">Automatic</option>
+            <select aria-label="语音识别服务商" value={c.stt_provider} onChange={(e) => set({ stt_provider: e.target.value, stt_model: "" })}>
+              <option value="">自动</option>
               {speakers.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -235,27 +235,27 @@ export function Settings({ snap, save, refresh, toVoice, fresh }: { toVoice: boo
           </div>
           {c.stt_provider && snap.voice_by && (
             <div className="row">
-              <span className="row-text"><span>Speech model</span></span>
-              <input aria-label="Speech model" value={stt} placeholder={snap.presets.find((p) => p.id === c.stt_provider)?.stt || "model name"} onChange={(e) => setStt(e.target.value)} onBlur={() => stt !== c.stt_model && set({ stt_model: stt.trim() })} spellCheck={false} />
+              <span className="row-text"><span>语音模型</span></span>
+              <input aria-label="语音模型" value={stt} placeholder={snap.presets.find((p) => p.id === c.stt_provider)?.stt || "模型名称"} onChange={(e) => setStt(e.target.value)} onBlur={() => stt !== c.stt_model && set({ stt_model: stt.trim() })} spellCheck={false} />
             </div>
           )}
-          <Toggle on={c.name_only} set={(name_only) => set({ name_only })} label="Only listen for “SkyShot”" hint="For noisy rooms. When this is off, just talk, and your model tells requests from other talk" />
-          <Toggle on={c.voice_replies} set={(voice_replies) => set({ voice_replies })} label="Speak results" hint="One short sentence at the end. Start talking to cut it off" />
+          <Toggle on={c.name_only} set={(name_only) => set({ name_only })} label="只听“SkyShot”唤醒" hint="适合吵闹环境。关闭时直接说话就行，模型会分辨是不是对它说的" />
+          <Toggle on={c.voice_replies} set={(voice_replies) => set({ voice_replies })} label="播报结果" hint="结束时用一句话念结果。你一开口它就停" />
         </div>
       </section>
 
       <section>
-        <h2>Appearance</h2>
+        <h2>外观</h2>
         <div className="card">
           <div className="row">
-            <span className="row-text"><span>Theme</span></span>
-            <Choice value={c.theme} set={(theme) => set({ theme })} options={[["system", "System"], ["dark", "Dark"], ["light", "Light"]]} />
+            <span className="row-text"><span>主题</span></span>
+            <Choice value={c.theme} set={(theme) => set({ theme })} options={[["system", "跟随系统"], ["dark", "深色"], ["light", "浅色"]]} />
           </div>
         </div>
       </section>
 
       <section>
-        <h2>Updates</h2>
+        <h2>更新</h2>
         <About version={snap.version} fresh={fresh} />
       </section>
     </div>
