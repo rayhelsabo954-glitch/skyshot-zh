@@ -24,6 +24,12 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("word", "microsoft word"),
     ("excel", "microsoft excel"),
     ("powerpoint", "microsoft powerpoint"),
+    ("记事本", "notepad"), ("计算器", "calculator"), ("画图", "paint"),
+    ("文件资源管理器", "file explorer"), ("资源管理器", "file explorer"),
+    ("设置", "settings"), ("任务管理器", "task manager"),
+    ("命令提示符", "command prompt"), ("终端", "terminal"),
+    ("下载", "downloads"), ("文档", "documents"), ("图片", "pictures"),
+    ("视频", "videos"), ("回收站", "recycle bin"), ("浏览器", "microsoft edge"),
 ];
 
 pub const BUILT_IN: &[(&str, &str)] = &[
