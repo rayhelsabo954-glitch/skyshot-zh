@@ -1,0 +1,32 @@
+name: Build Chinese Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master, zh]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Build NSIS installer (unsigned, no updater)
+        working-directory: apps/desktop
+        run: npx tauri build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyShot-zh-windows-setup
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
