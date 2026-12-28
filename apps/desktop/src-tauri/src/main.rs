@@ -11,7 +11,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::Update;
 
 const HOTKEY: &str = "ctrl+shift+space";
 /// The window is always this wide, so it never has to move sideways. Only what shows takes clicks.
@@ -254,7 +254,7 @@ fn hide(app: AppHandle) {
 /// Opens a provider's key page. Takes an id, not a URL, so the page can't open anything else.
 #[tauri::command]
 fn key_page(app: AppHandle, provider: String) -> Res<()> {
-    let p = provider::preset(&provider).filter(|p| !p.key_url.is_empty()).ok_or("no key page")?;
+    let p = provider::preset(&provider).filter(|p| !p.key_url.is_empty()).ok_or("没有密钥页面")?;
     app.opener().open_url(p.key_url, None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -264,23 +264,23 @@ struct Found(tokio::sync::Mutex<Option<Update>>);
 
 /// Looks for a newer SkyShot. Gives back its version, or nothing when this is the newest.
 #[tauri::command]
-async fn update_check(app: AppHandle, found: State<'_, Found>) -> Res<Option<String>> {
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let news = updater.check().await.map_err(|_| "Couldn't look for updates. Check your connection.".to_string())?;
-    let version = news.as_ref().map(|u| u.version.clone());
-    *found.0.lock().await = news;
-    Ok(version)
+async fn update_check(_app: AppHandle, _found: State<'_, Found>) -> Res<Option<String>> {
+    // Chinese build: auto-update is disabled so an official update cannot
+    // overwrite the localization. Upgrades are manual installs.
+    Ok(None)
 }
 
 /// Downloads the newer version, checks its signature, installs it and starts it.
 #[tauri::command]
 async fn update_install(app: AppHandle, engine: State<'_, Engine>, found: State<'_, Found>) -> Res<()> {
+    return Err("中文版已关闭自动更新，请手动安装新汉化包。".into());
+    #[allow(unreachable_code)]
     // A package manager put it there, so a package manager should replace it.
     if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_none() {
         return app.opener().open_url("https://github.com/harshsinghsv/skyshot/releases/latest", None::<&str>).map_err(|e| e.to_string());
     }
     let update = found.0.lock().await;
-    let update = update.as_ref().ok_or("There is no update to install.")?;
+    let update = update.as_ref().ok_or("没有可安装的更新。")?;
     let (mut have, mut shown) = (0u64, 101);
     let page = app.clone();
     let file = update
@@ -297,15 +297,15 @@ async fn update_install(app: AppHandle, engine: State<'_, Engine>, found: State<
         )
         .await
         .map_err(|e| match e {
-            tauri_plugin_updater::Error::Minisign(_) | tauri_plugin_updater::Error::SignatureUtf8(_) => "That download isn't a genuine SkyShot, so it wasn't installed.".to_string(),
-            _ => "The download didn't finish. Try again.".to_string(),
+            tauri_plugin_updater::Error::Minisign(_) | tauri_plugin_updater::Error::SignatureUtf8(_) => "下载的不是正版 SkyShot，所以没安装。".to_string(),
+            _ => "下载没完成，再试一次。".to_string(),
         })?;
     // The download can take a while, and a task may have started in the meantime.
     if engine.running() {
-        return Err("SkyShot is working. Update when it's done.".into());
+        return Err("SkyShot 正在干活，干完再更新。".into());
     }
     // On Windows this closes SkyShot, and the setup opens the new one.
-    update.install(file).map_err(|e| format!("Couldn't install the update: {e}"))?;
+    update.install(file).map_err(|e| format!("没能安装更新：{e}"))?;
     app.restart();
 }
 
@@ -366,8 +366,8 @@ fn main() {
             }
             app.manage(Engine::new(Config::load(), rt, move |e| on_event(&h, e)));
 
-            let open = MenuItem::with_id(app, "open", "Open SkyShot", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "打开 SkyShot", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().expect("icon").clone())
                 .tooltip("SkyShot")
