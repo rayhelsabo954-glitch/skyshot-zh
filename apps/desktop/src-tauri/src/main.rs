@@ -11,7 +11,6 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::Update;
 
 const HOTKEY: &str = "ctrl+shift+space";
 /// The window is always this wide, so it never has to move sideways. Only what shows takes clicks.
@@ -258,55 +257,18 @@ fn key_page(app: AppHandle, provider: String) -> Res<()> {
     app.opener().open_url(p.key_url, None::<&str>).map_err(|e| e.to_string())
 }
 
-/// The newer version found, kept until the user asks for it.
-#[derive(Default)]
-struct Found(tokio::sync::Mutex<Option<Update>>);
-
-/// Looks for a newer SkyShot. Gives back its version, or nothing when this is the newest.
+/// Looks for a newer SkyShot. The Chinese build has no auto-update, so
+/// there is never anything to offer; upgrades are manual installs.
 #[tauri::command]
-async fn update_check(_app: AppHandle, _found: State<'_, Found>) -> Res<Option<String>> {
-    // Chinese build: auto-update is disabled so an official update cannot
-    // overwrite the localization. Upgrades are manual installs.
+async fn update_check() -> Res<Option<String>> {
     Ok(None)
 }
 
-/// Downloads the newer version, checks its signature, installs it and starts it.
+/// Auto-update is disabled in the Chinese build so an official update
+/// cannot overwrite the localization.
 #[tauri::command]
-async fn update_install(app: AppHandle, engine: State<'_, Engine>, found: State<'_, Found>) -> Res<()> {
-    return Err("中文版已关闭自动更新，请手动安装新汉化包。".into());
-    #[allow(unreachable_code)]
-    // A package manager put it there, so a package manager should replace it.
-    if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_none() {
-        return app.opener().open_url("https://github.com/harshsinghsv/skyshot/releases/latest", None::<&str>).map_err(|e| e.to_string());
-    }
-    let update = found.0.lock().await;
-    let update = update.as_ref().ok_or("没有可安装的更新。")?;
-    let (mut have, mut shown) = (0u64, 101);
-    let page = app.clone();
-    let file = update
-        .download(
-            move |n, total| {
-                have += n as u64;
-                let percent = total.filter(|t| *t > 0).map_or(0, |t| (have * 100 / t).min(100));
-                if percent != shown {
-                    shown = percent;
-                    let _ = page.emit("update", percent);
-                }
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| match e {
-            tauri_plugin_updater::Error::Minisign(_) | tauri_plugin_updater::Error::SignatureUtf8(_) => "下载的不是正版 SkyShot，所以没安装。".to_string(),
-            _ => "下载没完成，再试一次。".to_string(),
-        })?;
-    // The download can take a while, and a task may have started in the meantime.
-    if engine.running() {
-        return Err("SkyShot 正在干活，干完再更新。".into());
-    }
-    // On Windows this closes SkyShot, and the setup opens the new one.
-    update.install(file).map_err(|e| format!("没能安装更新：{e}"))?;
-    app.restart();
+async fn update_install() -> Res<()> {
+    Err("中文版已关闭自动更新，请手动安装新汉化包。".into())
 }
 
 fn main() {
@@ -320,8 +282,6 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_home(app)))
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(Found::default())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, e| {
