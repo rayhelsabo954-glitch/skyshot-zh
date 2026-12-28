@@ -71,7 +71,7 @@ fn open_mic(on: impl FnMut(Heard) + Send + 'static) -> Result<cpal::Stream> {
         cpal::SampleFormat::I32 => {
             dev.build_input_stream(cfg.into(), move |d: &[i32], _: &_| ear.push(d.iter().map(|s| *s as f32 / 2147483648.0)), err, None)?
         }
-        f => bail!("unsupported microphone format {f}"),
+        f => bail!("不支持的麦克风格式 {f}"),
     };
     stream.play()?;
     Ok(stream)
@@ -300,6 +300,16 @@ fn wav(samples: &[f32]) -> Vec<u8> {
 /// with it. "SkyShot, open my email" and "Hey Sky shot. Open my email" are both meant for it.
 /// "We tried SkyShot yesterday" isn't. Empty when only the name was said.
 pub fn addressed(text: &str) -> Option<String> {
+    // Chinese: the name sits inside a spaceless sentence, often after 嘿/你好.
+    {
+        let t = text.trim_start_matches([' ', '，', ',']);
+        let t = ["嘿", "你好", "请"].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t).trim_start_matches([' ', '，', ',']);
+        for name in ["SkyShot", "skyshot", "Sky Shot", "sky shot", "天空射击"] {
+            if let Some(rest) = t.strip_prefix(name) {
+                return Some(rest.trim_start_matches(|c: char| !c.is_alphanumeric()).trim().to_string());
+            }
+        }
+    }
     const LEAD: &[&str] = &["hey", "hi", "hello", "ok", "okay", "so", "um", "uh", "yeah", "yes", "please", "and", "now"];
     let words: Vec<(usize, &str)> = text.split_whitespace().map(|w| (w.as_ptr() as usize - text.as_ptr() as usize, w)).collect();
     let plain = |w: &str| w.chars().filter(|c| c.is_alphanumeric() || ('\u{900}'..='\u{963}').contains(c)).collect::<String>().to_lowercase();
@@ -400,7 +410,7 @@ fn verdict(said: &str) -> Option<bool> {
 /// Things speech models "hear" in silence.
 pub fn is_noise(text: &str) -> bool {
     let t = text.trim().trim_end_matches(['.', '!', '?']).to_lowercase();
-    t.is_empty() || matches!(t.as_str(), "you" | "thank you" | "thanks for watching" | "bye" | "uh" | "um" | "hmm") || t.starts_with(['[', '('])
+    t.is_empty() || matches!(t.as_str(), "you" | "thank you" | "thanks for watching" | "bye" | "uh" | "um" | "hmm" | "谢谢观看" | "字幕" | "嗯") || t.starts_with(['[', '('])
 }
 
 #[cfg(test)]
@@ -480,6 +490,8 @@ mod tests {
         yes("Sky shop, close this tab", "close this tab");
         yes("He never called back. Sky shot, open my email", "open my email");
         yes("SkyShot", "");
+        yes("SkyShot打开记事本", "打开记事本");
+        yes("嘿SkyShot，打开记事本", "打开记事本");
         yes("स्काईशॉट, यूट्यूब खोलो", "यूट्यूब खोलो");
         yes("स्काई शॉट यूट्यूब खोलो।", "यूट्यूब खोलो।");
         assert_eq!(addressed("स्काई नीला है"), None);
