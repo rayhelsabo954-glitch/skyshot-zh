@@ -4,7 +4,7 @@
 use crate::action::Action;
 use crate::apps;
 
-const FILLER: &[&str] = &["hey", "hi", "ok", "okay", "please", "just", "now", "so", "can you", "could you", "would you", "skyshot", "sky shot"];
+const FILLER: &[&str] = &["hey", "hi", "ok", "okay", "please", "just", "now", "so", "can you", "could you", "would you", "skyshot", "sky shot", "嘿", "你好", "请", "麻烦", "帮我", "给我"];
 
 #[cfg(windows)]
 const KEYS: &[(&str, &str)] = &[
@@ -44,7 +44,11 @@ const KEYS: &[(&str, &str)] = &[
     ("unmute", "mute"),
     ("volume up", "volumeup"),
     ("volume down", "volumedown"),
-    ("take a screenshot", "win+shift+s"),
+    ("复制", "ctrl+c"), ("粘贴", "ctrl+v"), ("撤销", "ctrl+z"), ("重做", "ctrl+y"),
+    ("保存", "ctrl+s"), ("全选", "ctrl+a"), ("新建标签页", "ctrl+t"), ("关闭标签页", "ctrl+w"),
+    ("刷新", "f5"), ("后退", "alt+left"), ("前进", "alt+right"), ("显示桌面", "win+d"),
+    ("按回车", "enter"), ("按退出", "esc"), ("全屏", "f11"), ("静音", "mute"),
+    ("音量大一点", "volumeup"), ("音量小一点", "volumedown"), ("截图", "win+shift+s"),
 ];
 
 #[cfg(target_os = "macos")]
@@ -78,7 +82,11 @@ const KEYS: &[(&str, &str)] = &[
     ("unmute", "mute"),
     ("volume up", "volumeup"),
     ("volume down", "volumedown"),
-    ("take a screenshot", "cmd+shift+4"),
+    ("复制", "cmd+c"), ("粘贴", "cmd+v"), ("撤销", "cmd+z"), ("重做", "cmd+y"),
+    ("保存", "cmd+s"), ("全选", "cmd+a"), ("新建标签页", "cmd+t"), ("关闭标签页", "cmd+w"),
+    ("刷新", "cmd+r"), ("后退", "cmd+["), ("前进", "cmd+]"), ("显示桌面", "win+d"),
+    ("按回车", "enter"), ("按退出", "esc"), ("全屏", "f11"), ("静音", "mute"),
+    ("音量大一点", "volumeup"), ("音量小一点", "volumedown"), ("截图", "cmd+shift+4"),
 ];
 
 #[cfg(target_os = "linux")]
@@ -119,7 +127,11 @@ const KEYS: &[(&str, &str)] = &[
     ("unmute", "mute"),
     ("volume up", "volumeup"),
     ("volume down", "volumedown"),
-    ("take a screenshot", "printscreen"),
+    ("复制", "ctrl+c"), ("粘贴", "ctrl+v"), ("撤销", "ctrl+z"), ("重做", "ctrl+y"),
+    ("保存", "ctrl+s"), ("全选", "ctrl+a"), ("新建标签页", "ctrl+t"), ("关闭标签页", "ctrl+w"),
+    ("刷新", "f5"), ("后退", "alt+left"), ("前进", "alt+right"), ("显示桌面", "win+d"),
+    ("按回车", "enter"), ("按退出", "esc"), ("全屏", "f11"), ("静音", "mute"),
+    ("音量大一点", "volumeup"), ("音量小一点", "volumedown"), ("截图", "printscreen"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,13 +144,14 @@ pub enum Intent {
 }
 
 fn tidy(text: &str) -> &str {
-    let mut t = text.trim().trim_end_matches(['.', '!', '?', ',']).trim();
+    let mut t = text.trim().trim_end_matches(['.', '!', '?', ',', '。', '！', '？', '，']).trim();
     'outer: loop {
         for f in FILLER {
             if t.len() > f.len() && t.is_char_boundary(f.len()) && t[..f.len()].eq_ignore_ascii_case(f) {
                 let rest = &t[f.len()..];
-                if rest.starts_with([' ', ',']) {
-                    t = rest.trim_start_matches([' ', ',']);
+                // Chinese needs no space after a filler word.
+                if rest.starts_with([' ', ',', '，']) || !f.is_ascii() {
+                    t = rest.trim_start_matches([' ', ',', '，']);
                     continue 'outer;
                 }
             }
@@ -153,11 +166,12 @@ pub fn intent(text: &str) -> Option<Intent> {
     let t = t.strip_suffix(" please").unwrap_or(&t);
     Some(match t {
         "stop" | "stop it" | "stop that" | "stop stop" | "cancel" | "cancel that" | "abort" | "halt" | "quit"
-        | "enough" | "never mind" | "nevermind" | "forget it" | "ruko" | "ruk jao" | "bas" | "band karo" => Intent::Stop,
-        "pause" | "wait" | "hold on" | "one second" | "hang on" | "wait a second" => Intent::Pause,
-        "continue" | "resume" | "go on" | "carry on" | "keep going" => Intent::Resume,
-        "yes" | "yeah" | "yep" | "sure" | "allow" | "go ahead" | "do it" | "approve" | "haan" | "ha" => Intent::Yes,
-        "no" | "nope" | "don't" | "do not" | "deny" | "nahi" => Intent::No,
+        | "enough" | "never mind" | "nevermind" | "forget it" | "ruko" | "ruk jao" | "bas" | "band karo"
+        | "停" | "停下" | "停止" | "不要了" | "算了" | "取消" | "别做了" => Intent::Stop,
+        "pause" | "wait" | "hold on" | "one second" | "hang on" | "wait a second" | "暂停" | "等一下" | "等一等" | "先等一下" => Intent::Pause,
+        "continue" | "resume" | "go on" | "carry on" | "keep going" | "继续" | "接着" | "接着做" => Intent::Resume,
+        "yes" | "yeah" | "yep" | "sure" | "allow" | "go ahead" | "do it" | "approve" | "haan" | "ha" | "好" | "好的" | "可以" | "允许" | "同意" | "行" | "嗯" => Intent::Yes,
+        "no" | "nope" | "don't" | "do not" | "deny" | "nahi" | "不" | "不要" | "不行" | "不允许" | "别" => Intent::No,
         _ => return None,
     })
 }
@@ -171,7 +185,7 @@ pub fn plan(text: &str) -> Option<Vec<Action>> {
         return Some(vec![a]);
     }
     // "open notepad and type hello": instant only if every part is.
-    for sep in [" and then ", ", then ", " then ", " and "] {
+    for sep in [" and then ", ", then ", " then ", " and ", "，然后", "然后", "，再", "接着"] {
         if let Some(i) = find_ci(t, sep) {
             let first = single(t[..i].trim())?;
             let mut rest = plan(&t[i + sep.len()..])?;
@@ -200,7 +214,7 @@ fn after<'a>(t: &'a str, prefixes: &[&str]) -> Option<&'a str> {
 
 fn compound(s: &str) -> bool {
     let l = format!(" {} ", s.to_lowercase());
-    [" and ", " then ", " with ", " from ", " in ", " on ", " that ", " which ", " to ", ","].iter().any(|w| l.contains(w))
+    [" and ", " then ", " with ", " from ", " in ", " on ", " that ", " which ", " to ", ",", "然后", "并且", "里的", "上面的"].iter().any(|w| l.contains(w))
 }
 
 fn single(t: &str) -> Option<Action> {
@@ -211,14 +225,18 @@ fn single(t: &str) -> Option<Action> {
     if low == "scroll down" || low == "scroll up" {
         return Some(Action::Scroll { dir: Some(low[7..].into()), n: Some(5), e: None, x: None, y: None });
     }
-    if let Some(what) = after(t, &["go to ", "visit ", "navigate to ", "open website ", "open the website "]) {
+    if low == "向下滚动" || low == "往下滚" || low == "向上滚动" || low == "往上滚" {
+        let dir = if low.contains('下') { "down" } else { "up" };
+        return Some(Action::Scroll { dir: Some(dir.into()), n: Some(5), e: None, x: None, y: None });
+    }
+    if let Some(what) = after(t, &["go to ", "visit ", "navigate to ", "open website ", "open the website ", "打开网站", "去"]) {
         return apps::site(what).map(|u| Action::Url { u });
     }
-    if let Some(q) = after(t, &["search for ", "google ", "search the web for ", "look up "]) {
+    if let Some(q) = after(t, &["search for ", "google ", "search the web for ", "look up ", "搜索", "搜一下", "查一下"]) {
         return (!compound(q)).then(|| Action::Url { u: apps::search_url(q) });
     }
-    if let Some(name) = after(t, &["open up ", "open the ", "open ", "launch ", "start "]) {
-        if compound(name) || name.split(' ').count() > 4 {
+    if let Some(name) = after(t, &["open up ", "open the ", "open ", "launch ", "start ", "打开", "启动", "开启"]) {
+        if compound(name) || name.split(' ').count() > 4 || name.chars().count() > 20 {
             return None;
         }
         if apps::resolve(name).is_some() {
@@ -226,7 +244,7 @@ fn single(t: &str) -> Option<Action> {
         }
         return apps::site(name).map(|u| Action::Url { u });
     }
-    if let Some(text) = after(t, &["type ", "write "]) {
+    if let Some(text) = after(t, &["type ", "write ", "输入", "打字"]) {
         // Quoted text is literal. Otherwise "write a poem" is a job for the model.
         let quoted = text.len() > 2 && text.starts_with(['"', '“']) && text.ends_with(['"', '”']);
         if quoted {
@@ -262,6 +280,17 @@ mod tests {
         ] {
             assert_eq!(plan(t), None, "{t}");
         }
+    }
+
+    #[test]
+    fn chinese_commands() {
+        assert_eq!(intent("停下"), Some(Intent::Stop));
+        assert_eq!(intent("不要"), Some(Intent::No));
+        assert_eq!(intent("好的"), Some(Intent::Yes));
+        assert_eq!(intent("等一下"), Some(Intent::Pause));
+        assert_eq!(plan("复制"), Some(vec![Action::Key { k: if cfg!(target_os = "macos") { "cmd+c" } else { "ctrl+c" }.into() }]));
+        #[cfg(windows)]
+        assert_eq!(plan("打开记事本"), Some(vec![Action::Open { app: "记事本".into() }]));
     }
 
     #[test]
